@@ -1,0 +1,508 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Kas 7A ICT Class</title>
+    <!-- Firebase SDK -->
+    <script type="module">
+      // Firebase SDK
+      import { initializeApp } from "https://www.gstatic.com/firebasejs/9.22.0/firebase-app.js";
+      import { getDatabase, ref, set, get, onValue, push, update } from "https://www.gstatic.com/firebasejs/9.22.0/firebase-database.js";
+
+      // Firebase configuration
+      const firebaseConfig = {
+        apiKey: "AIzaSyBdxKyfzerwBXH85GpZrqe6d1rZ4aAs0wI",
+        authDomain: "kas-7a-realtime.firebaseapp.com",
+        databaseURL: "https://kas-7a-realtime-default-rtdb.asia-southeast1.firebasedatabase.app",
+        projectId: "kas-7a-realtime",
+        storageBucket: "kas-7a-realtime.firebasestorage.app",
+        messagingSenderId: "797989946701",
+        appId: "1:797989946701:web:b4e3350c26d3caad83e304",
+        measurementId: "G-XZ8VJQE6MT"
+      };
+
+      // Initialize Firebase
+      const app = initializeApp(firebaseConfig);
+      const database = getDatabase(app);
+
+      // Make database available globally
+      window.database = database;
+      window.ref = ref;
+      window.set = set;
+      window.get = get;
+      window.onValue = onValue;
+      window.push = push;
+      window.update = update;
+    </script>
+    <style>
+        body { font-family: "Montserrat", Arial, sans-serif; background:#f4f6f8; color:#333; margin:0; padding:0; }
+        header { display:flex; align-items:center; background:#fff; padding:15px 20px; box-shadow:0 2px 8px rgba(0,0,0,0.1); position:sticky; top:0; z-index:100; }
+        header img { height:60px; margin-right:15px; }
+        header h1 { font-size:24px; color:#FF6F00; margin:0; }
+        #clock { margin-left:auto; font-size:18px; color:#555; }
+        .container { max-width:960px; margin:30px auto; padding:0 20px; }
+        .login, .main, .admin { background:#fff; padding:30px; border-radius:8px; box-shadow:0 4px 12px rgba(0,0,0,0.05); }
+        .login h2, .main h2, .admin h2 { color:#FF6F00; margin-bottom:20px; }
+        .login input, .login button, .login select { width:100%; padding:12px; margin:10px 0; border:1px solid #ccc; border-radius:4px; box-sizing: border-box; }
+        .login button { background:#FF6F00; color:#fff; font-size:16px; border:none; cursor:pointer; transition:background 0.3s; }
+        .login button:hover { background:#E65100; }
+        .student-list table, .admin-list table { width:100%; border-collapse:collapse; margin:20px 0; }
+        .student-list th, .student-list td, .admin-list th, .admin-list td { padding:12px 15px; border-bottom:1px solid #e0e0e0; text-align:left; }
+        .student-list th, .admin-list th { background:#f0f0f0; color:#FF6F00; }
+        .kas-section { margin:20px 0; }
+        .kas-section label, .kas-section input, .kas-section button { display:block; width:100%; margin:12px 0; box-sizing: border-box; }
+        .kas-section button { background:#FFC107; color:#fff; border:none; padding:12px; border-radius:4px; font-size:16px; cursor:pointer; transition:background 0.3s; }
+        .kas-section button:hover { background:#FFA000; }
+        .status-ok { color: #008000; font-weight: bold; }
+        .status-due { color: #D32F2F; font-weight: bold; }
+        .total-kas { font-size:18px; font-weight:bold; color:#FF6F00; margin-bottom:20px; }
+        .notifications { margin:20px 0; }
+        .notifications h3 { color:#FF6F00; }
+        .notifications ul { list-style:none; padding:0; }
+        .notifications li { background:#f9f9f9; padding:10px; margin:5px 0; border-radius:4px; border-left: 5px solid #FF6F00; }
+        /* Bagian yang Anda minta untuk diperiksa */
+        @media (max-width:600px) {
+            header { flex-direction:column; align-items:start; }
+            header h1 { margin:10px 0 0 0; }
+        }
+    </style>
+</head>
+<body>
+    <header>
+        <img src="https://nurhidayah.id/file/unit/Unit-1742796640-24032025.png" alt="Logo SMPIT Nur Hidayah">
+        <h1>Kas 7A ICT Class</h1>
+        <div id="clock">00:00:00</div>
+    </header>
+
+    <div class="container">
+        <div class="login" id="loginForm">
+            <h2>Login</h2>
+            <label>Jenis Login:</label>
+            <select id="loginType">
+                <option value="siswa">Siswa</option>
+                <option value="admin">Admin</option>
+            </select>
+            <label>Username:</label>
+            <input type="text" id="username" placeholder="Masukkan nomor absen (siswa) atau username (admin)">
+            <label>Password:</label>
+            <input type="password" id="password" placeholder="Masukkan nomor induk (siswa) atau password (admin)">
+            <button onclick="login()">Login</button>
+            <div id="loginError" style="color:red; margin-top: 10px;"></div>
+        </div>
+
+        <div class="main" id="mainPage" style="display:none;">
+            <h2>Daftar Siswa</h2>
+            <div class="student-list">
+                <table>
+                    <thead>
+                        <tr><th>Absen</th><th>Nama</th></tr>
+                    </thead>
+                    <tbody id="studentTableBody">
+                        </tbody>
+                </table>
+            </div>
+
+            <div class="kas-section" id="kasSection">
+                <h2>Kas Kelas</h2>
+                <p>Biaya kas: <strong>Rp 2.000</strong> per minggu (wajib bayar setiap Jumat).</p>
+                <div id="kasStatus"></div>
+                <label>Masukkan jumlah bayar (kelipatan Rp 2.000):</label>
+                <input type="number" id="kasAmount" placeholder="2000, 4000, 6000…">
+                <button onclick="bayarKas()">Bayar Kas</button>
+            </div>
+
+            <button onclick="logout()">Logout</button>
+        </div>
+
+        <div class="admin" id="adminPage" style="display:none;">
+            <div class="total-kas" id="totalKas"></div>
+            <h2>Data Kas Siswa (Update setiap 5 detik)</h2>
+            <div class="admin-list">
+                <table>
+                    <thead>
+                        <tr><th>Absen</th><th>Nama</th><th>NIS</th><th>Kas Dibayar (Rp)</th></tr>
+                    </thead>
+                    <tbody id="adminTableBody">
+                        </tbody>
+                </table>
+            </div>
+            <div class="notifications">
+                <h3>Notifikasi Pembayaran Kas</h3>
+                <ul id="notificationList">
+                    </ul>
+            </div>
+
+            <div class="pengeluaran-section" id="pengeluaranSection" style="display:none;">
+                <h3>Laporan Pengeluaran</h3>
+                <label>Pilih Opsi Pengeluaran:</label>
+                <select id="pengeluaranOption">
+                    <option value="galon">Membeli Galon</option>
+                    <option value="spidol">Membeli Spidol</option>
+                    <option value="atk">ATK Lainnya</option>
+                    <option value="kebersihan">Kebersihan</option>
+                    <option value="lainnya">Lainnya</option>
+                </select>
+                <label>Catatan Pengeluaran:</label>
+                <textarea id="pengeluaranNote" placeholder="Jelaskan pengeluaran, misal: Membeli galon air 5 liter untuk kelas"></textarea>
+                <button onclick="submitPengeluaran()">Simpan Laporan Pengeluaran</button>
+                <div id="pengeluaranError" style="color:red; margin-top: 10px;"></div>
+            </div>
+
+            <div class="pengeluaran-list" id="pengeluaranList" style="display:none;">
+                <h3>Daftar Laporan Pengeluaran</h3>
+                <ul id="pengeluaranReportList">
+                    </ul>
+                <button onclick="backToAdmin()">Kembali ke Admin</button>
+            </div>
+
+            <button onclick="showPengeluaranForm()">Laporan Pengeluaran</button>
+            <button onclick="showPengeluaranReport()">Lihat Laporan Pengeluaran</button>
+            <button onclick="logout()">Logout</button>
+        </div>
+    </div>
+
+    <script>
+        // ==========================================
+        // 1. DATA SISWA
+        // ==========================================
+        let siswaLocal = [
+            { absen: 1, nama: "ABIYASA FAEYZA HADI", induk: "03224" },
+            { absen: 2, nama: "ADLIN PRADANA NUSANTARA", induk: "03225" },
+            { absen: 3, nama: "AFKAR TAQY RABBANI", induk: "03246" },
+            { absen: 4, nama: "AHNAF KURNIA RADITYA", induk: "03226" },
+            { absen: 5, nama: "ALIF FAUZAN PERDANA", induk: "03227" },
+            { absen: 6, nama: "AMHAR HUSNI A'LA", induk: "03228" },
+            { absen: 7, nama: "AZZAM IZZUDDIN MUSTAFA", induk: "03229" },
+            { absen: 8, nama: "CAHAYA PUTRA", induk: "03230" },
+            { absen: 9, nama: "DAFFA RACHYANANENDRA AMALLAMBANG", induk: "03231" },
+            { absen: 10, nama: "FAIQ MUHAMMAD FIRDAUS", induk: "03232" },
+            { absen: 11, nama: "FAKHRI ZHAFRAN KHAIRY", induk: "03233" },
+            { absen: 12, nama: "FARHAN MUKTI WIBOWO", induk: "03234" },
+            { absen: 13, nama: "FARRAS MUFLIH SASONGKO", induk: "03235" },
+            { absen: 14, nama: "GIOVANI PUTRA LAKSANA", induk: "03236" },
+            { absen: 15, nama: "HAIDAR AMNAN HAWARI", induk: "03237" },
+            { absen: 16, nama: "IBRAHIM RAZAN", induk: "03238" },
+            { absen: 17, nama: "LANGIT BIRU BORNEO", induk: "03239" },
+            { absen: 18, nama: "MUHAMMAD ABYAN ALGHIFARI", induk: "03240" },
+            { absen: 19, nama: "MUHAMMAD ABYAN ARARYA WISTARA", induk: "03241" },
+            { absen: 20, nama: "NAUFAL AHMAD RAFIUDDIN", induk: "03262" },
+            { absen: 21, nama: "RADEN ALDEBARAN ADIBOWO", induk: "03242" },
+            { absen: 22, nama: "RADEN ANTASENA WIKAN HANINDYA", induk: "03243" },
+            { absen: 23, nama: "ZAKY AMALUL ARIFIN ADITYA", induk: "03244" }
+        ];
+        // ==========================================
+
+        // --- KONFIGURASI DAN STATE ---
+        const adminCredentials = { username: "bendahara7a", password: "spidaj4y4" };
+        const biayaPerMinggu = 2000;
+
+        let serverKasData = {};
+        let serverNotifications = [];
+        let currentSiswa = null;
+        let pollingInterval;
+
+        // --- FUNGSI UTILITAS WAKTU ---
+        function updateClock(){
+            const now = new Date();
+            const hh = now.getHours().toString().padStart(2,'0');
+            const mm = now.getMinutes().toString().padStart(2,'0');
+            const ss = now.getSeconds().toString().padStart(2,'0');
+            document.getElementById("clock").innerText = hh + ":" + mm + ":" + ss;
+        }
+        setInterval(updateClock, 1000);
+        updateClock();
+
+        function getLastFriday() {
+            const now = new Date();
+            const dayOfWeek = now.getDay();
+            let daysSinceFriday = (dayOfWeek - 5 + 7) % 7;
+            if (daysSinceFriday === 0) { daysSinceFriday = 7; } // Jika hari Jumat, hitung sebagai satu minggu lalu
+            const lastFriday = new Date(now);
+            lastFriday.setDate(now.getDate() - daysSinceFriday);
+            lastFriday.setHours(0, 0, 0, 0);
+            return lastFriday;
+        }
+
+        function getFridaysElapsed() {
+            const startDate = new Date('2024-01-01'); // Tanggal mulai sekolah
+            const lastFriday = getLastFriday();
+            const diffTime = lastFriday - startDate;
+            const diffDays = Math.floor(diffTime / (1000 * 60 * 60 * 24));
+            const fridaysElapsed = Math.floor(diffDays / 7) + 1; // +1 karena minggu pertama
+            return fridaysElapsed;
+        }
+
+        // --- FUNGSI LOGIN ---
+        async function login() {
+            const loginType = document.getElementById("loginType").value;
+            const username = document.getElementById("username").value.trim();
+            const password = document.getElementById("password").value.trim();
+            const errorDiv = document.getElementById("loginError");
+
+            errorDiv.innerText = "";
+
+            if (loginType === "admin") {
+                if (username === adminCredentials.username && password === adminCredentials.password) {
+                    document.getElementById("loginForm").style.display = "none";
+                    document.getElementById("adminPage").style.display = "block";
+                    await fetchData();
+                    startPolling();
+                } else {
+                    errorDiv.innerText = "Username atau password admin salah.";
+                }
+            } else if (loginType === "siswa") {
+                const siswa = siswaLocal.find(s => s.absen == username && s.induk === password);
+                if (siswa) {
+                    currentSiswa = siswa;
+                    document.getElementById("loginForm").style.display = "none";
+                    document.getElementById("mainPage").style.display = "block";
+                    renderStudentList();
+                    updateKasStatus();
+                } else {
+                    errorDiv.innerText = "Nomor absen atau nomor induk salah.";
+                }
+            }
+        }
+
+        // --- FUNGSI LOGOUT ---
+        function logout() {
+            currentSiswa = null;
+            document.getElementById("loginForm").style.display = "block";
+            document.getElementById("mainPage").style.display = "none";
+            document.getElementById("adminPage").style.display = "none";
+            document.getElementById("username").value = "";
+            document.getElementById("password").value = "";
+            document.getElementById("loginError").innerText = "";
+            stopPolling();
+        }
+
+        // --- FUNGSI RENDER DAFTAR SISWA ---
+        function renderStudentList() {
+            const tbody = document.getElementById("studentTableBody");
+            tbody.innerHTML = "";
+            siswaLocal.forEach(siswa => {
+                const row = document.createElement("tr");
+                row.innerHTML = `<td>${siswa.absen}</td><td>${siswa.nama}</td>`;
+                tbody.appendChild(row);
+            });
+        }
+
+        // --- FUNGSI UPDATE STATUS KAS ---
+        async function updateKasStatus() {
+            if (!currentSiswa) return;
+            const absen = currentSiswa.absen;
+            const paid = serverKasData[absen] || 0;
+            const fridaysElapsed = getFridaysElapsed();
+            const shouldHavePaid = fridaysElapsed * biayaPerMinggu;
+            const unpaidWeeks = Math.max(0, fridaysElapsed - Math.floor(paid / biayaPerMinggu));
+            const overdueAmount = shouldHavePaid - paid;
+            const paidIDR = paid.toLocaleString('id-ID');
+            const shouldHavePaidIDR = shouldHavePaid.toLocaleString('id-ID');
+            const overdueAmountIDR = overdueAmount.toLocaleString('id-ID');
+            const statusDiv = document.getElementById("kasStatus");
+            const paidWeeks = Math.floor(paid / biayaPerMinggu);
+            if(paid >= shouldHavePaid){
+                statusDiv.innerHTML = `<span class="status-ok">Anda sudah membayar kas total Rp ${paidIDR}. Kewajiban kas terbayar hingga ${paidWeeks} minggu.</span>`;
+            } else {
+                statusDiv.innerHTML = `<span class="status-due">Anda belum bayar kas selama ${unpaidWeeks} minggu. Total yang harus dibayar Rp ${shouldHavePaidIDR}, tapi baru bayar Rp ${paidIDR}. Kekurangan: Rp ${overdueAmountIDR}</span>`;
+            }
+        }
+
+        // --- FUNGSI BAYAR KAS ---
+        async function bayarKas() {
+            if (!currentSiswa) return;
+            const amt = parseInt(document.getElementById("kasAmount").value, 10);
+            if (isNaN(amt) || amt <= 0 || amt % biayaPerMinggu !== 0) {
+                alert("Jumlah bayar harus kelipatan Rp 2.000 dan lebih dari 0.");
+                return;
+            }
+            const absen = currentSiswa.absen;
+            const currentPaid = serverKasData[absen] || 0;
+            const newTotal = currentPaid + amt;
+
+            try {
+                // Update Firebase
+                await set(ref(window.database, `kasData/${absen}`), newTotal);
+
+                // Add notification
+                const notification = {
+                    siswa: currentSiswa.nama,
+                    absen: absen,
+                    amount: amt,
+                    timestamp: new Date().toISOString()
+                };
+                await push(ref(window.database, 'notifications'), notification);
+
+                alert("Terima kasih, pembayaran kas telah tercatat. Total kas Anda sekarang: Rp " + newTotal.toLocaleString('id-ID'));
+                document.getElementById("kasAmount").value = "";
+                await fetchData(); // Update data segera
+            } catch (error) {
+                console.error("Error saving to Firebase:", error);
+                alert("Gagal menyimpan pembayaran. Coba lagi.");
+            }
+        }
+
+        // --- FUNGSI FETCH DATA DARI FIREBASE ---
+        async function fetchData() {
+            try {
+                const kasDataRef = ref(window.database, 'kasData');
+                const notificationsRef = ref(window.database, 'notifications');
+
+                // Get kas data
+                const kasSnapshot = await get(kasDataRef);
+                serverKasData = kasSnapshot.val() || {};
+
+                // Get notifications
+                const notificationsSnapshot = await get(notificationsRef);
+                const notificationsData = notificationsSnapshot.val() || {};
+                serverNotifications = Object.values(notificationsData);
+
+                renderAdminTable();
+                renderNotifications();
+                updateKasStatus();
+            } catch (error) {
+                console.warn('Gagal koneksi ke Firebase. Aplikasi berjalan dengan data lokal.', error.message);
+                // Pastikan daftar siswa tetap terlihat meski gagal koneksi
+                renderAdminTable();
+                renderNotifications();
+            }
+        }
+
+        // --- FUNGSI RENDER TABEL ADMIN ---
+        function renderAdminTable() {
+            const tbody = document.getElementById("adminTableBody");
+            tbody.innerHTML = "";
+            let totalKas = 0;
+            siswaLocal.forEach(siswa => {
+                const paid = serverKasData[siswa.absen] || 0;
+                totalKas += paid;
+                const row = document.createElement("tr");
+                row.innerHTML = `<td>${siswa.absen}</td><td>${siswa.nama}</td><td>${siswa.induk}</td><td>Rp ${paid.toLocaleString('id-ID')}</td>`;
+                tbody.appendChild(row);
+            });
+            document.getElementById("totalKas").innerText = "Total Kas Kelas: Rp " + totalKas.toLocaleString('id-ID');
+        }
+
+        // --- FUNGSI RENDER NOTIFIKASI ---
+        function renderNotifications() {
+            const ul = document.getElementById("notificationList");
+            ul.innerHTML = "";
+            serverNotifications.slice(-10).reverse().forEach(notif => { // Show last 10 notifications
+                const li = document.createElement("li");
+                const date = new Date(notif.timestamp).toLocaleString('id-ID');
+                li.innerHTML = `${date}: ${notif.siswa} (Absen ${notif.absen}) membayar Rp ${notif.amount.toLocaleString('id-ID')}`;
+                ul.appendChild(li);
+            });
+        }
+
+        // --- FUNGSI POLLING ---
+        function startPolling() {
+            pollingInterval = setInterval(fetchData, 5000); // Update setiap 5 detik
+        }
+
+        function stopPolling() {
+            if (pollingInterval) {
+                clearInterval(pollingInterval);
+                pollingInterval = null;
+            }
+        }
+
+        // --- FUNGSI PENGELUARAN ---
+        function showPengeluaranForm() {
+            document.getElementById("adminPage").style.display = "none";
+            document.getElementById("pengeluaranSection").style.display = "block";
+        }
+
+        function showPengeluaranReport() {
+            document.getElementById("adminPage").style.display = "none";
+            document.getElementById("pengeluaranList").style.display = "block";
+            fetchPengeluaranData();
+        }
+
+        function backToAdmin() {
+            document.getElementById("pengeluaranSection").style.display = "none";
+            document.getElementById("pengeluaranList").style.display = "none";
+            document.getElementById("adminPage").style.display = "block";
+        }
+
+        async function submitPengeluaran() {
+            const option = document.getElementById("pengeluaranOption").value;
+            const note = document.getElementById("pengeluaranNote").value.trim();
+            const errorDiv = document.getElementById("pengeluaranError");
+
+            errorDiv.innerText = "";
+
+            if (!note) {
+                errorDiv.innerText = "Catatan pengeluaran harus diisi.";
+                return;
+            }
+
+            try {
+                const pengeluaranData = {
+                    option: option,
+                    note: note,
+                    timestamp: new Date().toISOString()
+                };
+                await push(ref(window.database, 'pengeluaran'), pengeluaranData);
+
+                alert("Laporan pengeluaran berhasil disimpan.");
+                document.getElementById("pengeluaranNote").value = "";
+                backToAdmin();
+            } catch (error) {
+                console.error("Error saving pengeluaran:", error);
+                errorDiv.innerText = "Gagal menyimpan laporan pengeluaran. Coba lagi.";
+            }
+        }
+
+        // --- FUNGSI FETCH PENGELUARAN ---
+        async function fetchPengeluaranData() {
+            try {
+                const pengeluaranRef = ref(window.database, 'pengeluaran');
+                const snapshot = await get(pengeluaranRef);
+                const data = snapshot.val() || {};
+                renderPengeluaranReport(Object.values(data));
+            } catch (error) {
+                console.warn('Gagal fetch pengeluaran:', error.message);
+            }
+        }
+
+        // --- FUNGSI RENDER LAPORAN PENGELUARAN ---
+        function renderPengeluaranReport(pengeluaranList) {
+            const ul = document.getElementById("pengeluaranReportList");
+            ul.innerHTML = "";
+            pengeluaranList.reverse().forEach(item => {
+                const li = document.createElement("li");
+                const date = new Date(item.timestamp).toLocaleString('id-ID');
+                li.innerHTML = `<strong>${date}</strong><br>Opsi: ${item.option}<br>Catatan: ${item.note}`;
+                li.style.background = "#f9f9f9";
+                li.style.padding = "10px";
+                li.style.margin = "5px 0";
+                li.style.borderRadius = "4px";
+                li.style.borderLeft = "5px solid #FF6F00";
+                ul.appendChild(li);
+            });
+        }
+
+        // --- LISTENER REALTIME UNTUK SISWA ---
+        function startRealtimeListener() {
+            const kasDataRef = ref(window.database, 'kasData');
+            onValue(kasDataRef, (snapshot) => {
+                serverKasData = snapshot.val() || {};
+                updateKasStatus();
+            });
+
+            const notificationsRef = ref(window.database, 'notifications');
+            onValue(notificationsRef, (snapshot) => {
+                const data = snapshot.val() || {};
+                serverNotifications = Object.values(data);
+                renderNotifications();
+            });
+        }
+
+        // Start realtime listener on page load
+        startRealtimeListener();
+
+    </script>
+</body>
+</html>
